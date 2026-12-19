@@ -1,5 +1,6 @@
 # 密钥与本地环境
 .env
+.streamlit/secrets.toml
 
 # Python
 __pycache__/
@@ -7,7 +8,11 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# 数据与向量库（原文档和向量不入库，按需放开）
+# 数据与向量库
 data/chroma/
+data/uploads/
+# 原始文档默认不入库；但示例 Markdown 要保留——
+# 云端部署（Streamlit Cloud）靠它初始化知识库
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/*.md

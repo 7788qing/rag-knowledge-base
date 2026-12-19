@@ -183,8 +183,10 @@ a { color: var(--blue-deep); text-underline-offset: 3px; }
     radial-gradient(120% 70% at 88% 100%, rgba(242, 201, 192, .26), transparent 62%),
     radial-gradient(100% 60% at 0% 0%, rgba(148, 184, 232, .13), transparent 52%),
     rgba(255, 255, 255, .26);
-  backdrop-filter: blur(26px) saturate(185%);
-  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  will-change: backdrop-filter, transform;
+  transform: translateZ(0);
   border: 0;
   border-radius: 24px;
   box-shadow:
@@ -211,6 +213,13 @@ body:has(.st-key-sidebar:hover) .glass-ring { opacity: .95; }
 [data-rail="closed"] .glass-ring { width: 60px; }
 [data-theme="dark"] .glass-ring { opacity: .34; }
 [data-theme="dark"] body:has(.st-key-sidebar:hover) .glass-ring { opacity: .6; }
+/* 滚动期间暂停毛玻璃重采样：滚动跟手，停手后淡回 */
+body.kb-scrolling .st-key-sidebar,
+body.kb-scrolling .st-key-topnav,
+body.kb-scrolling [data-testid="stChatInput"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 /* 顶部反光：一层很淡的白，落在玻璃上沿 */
 .st-key-sidebar::after {
   content: ""; position: absolute; left: 0; right: 0; top: 0; height: 132px;
@@ -232,8 +241,8 @@ body:has(.st-key-sidebar:hover) .glass-ring { opacity: .95; }
     radial-gradient(120% 70% at 88% 100%, rgba(242, 201, 192, .32), transparent 62%),
     radial-gradient(100% 60% at 0% 0%, rgba(148, 184, 232, .17), transparent 52%),
     rgba(255, 255, 255, .34);
-  backdrop-filter: blur(34px) saturate(210%);
-  -webkit-backdrop-filter: blur(34px) saturate(210%);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, .82),
     inset 0 -1px 0 rgba(255, 255, 255, .34),
@@ -398,8 +407,10 @@ body:has(.st-key-sidebar:hover) .glass-ring { opacity: .95; }
   width: 30px; height: 30px; border-radius: 10px; flex: none;
   display: grid; place-items: center; margin-top: 2px;
   background: linear-gradient(140deg, var(--blue) 0%, var(--peach) 135%);
-  color: #FFF; font-size: 11px; font-weight: 600; letter-spacing: .02em;
+  color: #FFF; font-size: 9.5px; font-weight: 500; letter-spacing: 0;
+  line-height: 1.15; text-align: center;
 }
+.msg .avatar span { display: block; width: 22px; word-break: break-all; }
 .bubble {
   max-width: 76%; padding: 14px 18px; border-radius: 16px;
   font-size: 14.5px; line-height: 1.85; color: var(--ink);
@@ -861,12 +872,20 @@ st.html(
       scroller = scroller.parentElement;
     }
     if (!scroller || scroller === document.body) scroller = window;
+    var scrollTimer = null;
     var onScroll = function () {
       var top = (scroller === window) ? window.scrollY : scroller.scrollTop;
       nav.classList.toggle('scrolled', top > 6);
+      /* 滚动时暂停毛玻璃重采样，停手 180ms 后再恢复，避免整页滚动掉帧 */
+      document.body.classList.add('kb-scrolling');
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(function () {
+        document.body.classList.remove('kb-scrolling');
+      }, 180);
     };
     scroller.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
+    setTimeout(function () { document.body.classList.remove('kb-scrolling'); }, 400);
   }
 
   scan();
@@ -886,23 +905,37 @@ st.html(
 # ---------------------------------------------------------------- HTTP 封装
 
 
-def api_get(path: str):
-    return httpx.get(f"{API}{path}", timeout=TIMEOUT)
+APP_MODE = os.getenv("APP_MODE", "http")  # http=调 FastAPI；direct=进程内直连（云端单进程部署）
 
+if APP_MODE == "direct":
+    from app.ui import direct_backend as _backend
 
-def api_post(path: str, json: dict | None = None, files: dict | None = None):
-    return httpx.post(f"{API}{path}", json=json, files=files, timeout=TIMEOUT)
+    def api_get(path: str):
+        return _backend.get(path)
 
+    def api_post(path: str, json: dict | None = None, files: dict | None = None):
+        return _backend.post(path, json=json, files=files)
 
-def api_delete(path: str):
-    return httpx.delete(f"{API}{path}", timeout=TIMEOUT)
+    def api_delete(path: str):
+        return _backend.delete(path)
+
+else:
+
+    def api_get(path: str):
+        return httpx.get(f"{API}{path}", timeout=TIMEOUT)
+
+    def api_post(path: str, json: dict | None = None, files: dict | None = None):
+        return httpx.post(f"{API}{path}", json=json, files=files, timeout=TIMEOUT)
+
+    def api_delete(path: str):
+        return httpx.delete(f"{API}{path}", timeout=TIMEOUT)
 
 
 def fetch_health() -> dict | None:
     try:
         resp = api_get("/health")
         return resp.json() if resp.status_code == 200 else None
-    except httpx.HTTPError:
+    except Exception:  # 两种模式都可能失败，前端永远不该崩
         return None
 
 
@@ -910,7 +943,7 @@ def fetch_documents() -> list[dict]:
     try:
         resp = api_get("/api/documents")
         return resp.json() if resp.status_code == 200 else []
-    except httpx.HTTPError:
+    except Exception:
         return []
 
 
@@ -977,7 +1010,7 @@ def message_html(msg: dict, enter: bool = True, typewriter: bool = False) -> str
     meta = f'<p class="msg-meta">耗时 {int(msg["elapsed_ms"])} ms</p>' if msg.get("elapsed_ms") else "<span></span>"
     return (
         f'<div class="{cls} ai" data-msg-id="{mid}">'
-        f'<div class="avatar">AI</div>'
+        f'<div class="avatar"><span>人工智能</span></div>'
         f'<div class="bubble">'
         f'<div class="bubble-text prose"{tw}>{render_markdown(msg["content"])}</div>'
         f'{sources_html(msg.get("citations") or [], mid)}'
@@ -988,7 +1021,7 @@ def message_html(msg: dict, enter: bool = True, typewriter: bool = False) -> str
 
 def thinking_html() -> str:
     return (
-        '<div class="msg ai"><div class="avatar">AI</div>'
+        '<div class="msg ai"><div class="avatar"><span>人工智能</span></div>'
         '<div class="bubble"><span class="thinking"><i></i><i></i><i></i></span></div></div>'
     )
 
