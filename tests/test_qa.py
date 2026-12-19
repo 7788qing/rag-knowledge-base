@@ -1,6 +1,7 @@
 """问答管线测试：用 FakeEmbedder + FakeChat，不联网、不要 API key。"""
 import pytest
-
+from app.rag.exceptions import LLMTimeoutError
+from unittest.mock import Mock
 from app.ingestion.chunker import Chunk
 from app.rag.embedder import FakeEmbedder
 from app.rag.llm import FakeChat
@@ -74,3 +75,11 @@ def test_pipeline_empty_store_returns_hint(tmp_path):
 
     assert result.answer == NO_ANSWER_HINT
     assert result.citations == []
+def test_pipeline_llm_timeout(parts):
+    store, embedder = parts
+    llm = Mock()
+    llm.chat.side_effect = TimeoutError("模型响应超时")
+    pipeline = QAPipeline(store, embedder, llm)
+
+    with pytest.raises(LLMTimeoutError):
+        pipeline.ask("年假有多少天？", request_id="test-001")

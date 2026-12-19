@@ -34,11 +34,17 @@ class OpenAICompatChat:
         self.model = model or settings.llm_model
 
     def chat(self, messages: list[dict]) -> str:
-        resp = self._client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=0.1,
-        )
+        from openai import APITimeoutError
+
+        try:
+            resp = self._client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                temperature=0.1,
+            )
+        except APITimeoutError as exc:
+            raise TimeoutError("大模型接口请求超时") from exc
+
         return resp.choices[0].message.content or ""
 
 

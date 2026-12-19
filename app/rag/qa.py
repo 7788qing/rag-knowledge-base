@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import time
+from app.rag.exceptions import LLMTimeoutError
 from dataclasses import dataclass, field
 
 from loguru import logger
@@ -69,27 +70,47 @@ class QAPipeline:
         self.embedder = embedder
         self.llm = llm
 
-    def ask(self, question: str, top_k: int | None = None) -> Answer:
+    def ask(
+        self,
+        question: str,
+        top_k: int | None = None,
+        request_id: str | None = None
+    ) -> Answer:
         k = top_k or settings.top_k
         t0 = time.perf_counter()
 
         query_vec = self.embedder.embed_query(question)
+        t1 = time.perf_counter()
+
         hits = self.store.search(query_vec, top_k=k)
-        t_retrieve = (time.perf_counter() - t0) * 1000
+        t2 = time.perf_counter()
+
+        t_embed = (t1 - t0) * 1000
+        t_search = (t2 - t1) * 1000
+        t_retrieve = t_embed + t_search
 
         # 检索为空：不要硬让模型编，直接回固定话术
         if not hits:
-            logger.warning("检索为空，返回无资料话术 | question={!r}", question)
+            logger.warning("检索为空，返回无资料话术 | request_id={}", request_id)
             return Answer(question=question, answer=NO_ANSWER_HINT)
 
         messages = build_messages(question, hits)
-        t1 = time.perf_counter()
-        raw = self.llm.chat(messages)
-        t_llm = (time.perf_counter() - t1) * 1000
+        llm_start = time.perf_counter()
+
+        try:
+            raw = self.llm.chat(messages)
+        except TimeoutError as exc:
+            logger.error("大模型调用超时 | request_id={}", request_id)
+            raise LLMTimeoutError("模型响应超时，请稍后重试") from exc
+
+        t_llm = (time.perf_counter() - llm_start) * 1000
 
         citations = parse_citations(raw, hits)
         logger.info(
-            "问答完成 | hits={} retrieve={:.0f}ms llm={:.0f}ms cited={}",
+            "问答完成  | embed={:.0f}ms  | search={:.0f}ms | request_id={} | hits={}  retrieve={:.0f}ms | llm={:.0f}ms | cited={}",
+            t_embed,
+            t_search,
+            request_id,
             len(hits),
             t_retrieve,
             t_llm,

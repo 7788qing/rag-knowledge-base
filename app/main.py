@@ -14,15 +14,16 @@
   3. 接口只做「翻译」——把 HTTP 请求翻译成函数调用，业务逻辑都在 app/rag 里。
 """
 from __future__ import annotations
-
+from app.rag.exceptions import LLMTimeoutError
 import shutil
 import time
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.config import settings
 from app.ingestion.parsers import ParseError
@@ -92,6 +93,8 @@ class DocInfo(BaseModel):
 
 
 class AskRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     question: str = Field(min_length=1, description="用户问题")
     top_k: int | None = Field(default=None, ge=1, le=20, description="检索条数，默认取配置")
 
@@ -103,6 +106,7 @@ class CitationOut(BaseModel):
 
 
 class AskResponse(BaseModel):
+    request_id: str
     answer: str
     citations: list[CitationOut]
     elapsed_ms: int
@@ -161,10 +165,26 @@ def delete_document(doc_name: str, store: VectorStore = Depends(get_store)) -> d
 
 @app.post("/api/ask", response_model=AskResponse)
 def ask(req: AskRequest, pipeline: QAPipeline = Depends(get_pipeline)) -> AskResponse:
+    request_id = str(uuid.uuid4())
     t0 = time.perf_counter()
-    result = pipeline.ask(req.question, top_k=req.top_k)
+    try:
+        result = pipeline.ask(
+            req.question,
+            top_k=req.top_k,
+            request_id=request_id,
+        )
+    except LLMTimeoutError as exc:
+        raise HTTPException(
+            status_code=504,
+            detail={
+                "message": "模型响应超时，请稍后重试",
+                "request_id": request_id,
+            },
+        ) from exc
     elapsed = int((time.perf_counter() - t0) * 1000)
+    logger.info("问答完成 | request_id={} | elapsed={}ms", request_id, elapsed)
     return AskResponse(
+        request_id=request_id,
         answer=result.answer,
         citations=[
             CitationOut(index=c.index, doc_name=c.doc_name, page_no=c.page_no)

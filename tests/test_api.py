@@ -6,7 +6,9 @@ FastAPI 通过 Depends 拿工具，测试里把「拿工具的函数」换掉，
 """
 import pytest
 from fastapi.testclient import TestClient
-
+from unittest.mock import patch
+from uuid import UUID
+from app.rag.exceptions import LLMTimeoutError
 import app.main as api
 from app.main import app, get_embedder, get_llm, get_pipeline, get_store
 from app.rag.embedder import FakeEmbedder
@@ -31,6 +33,9 @@ def client(tmp_path, monkeypatch):
     app.dependency_overrides[get_llm] = lambda: llm
     app.dependency_overrides[get_pipeline] = lambda: QAPipeline(store, embedder, llm)
 
+    monkeypatch.setattr(api, "VectorStore", lambda: store)
+    monkeypatch.setattr(api, "build_embedder", lambda: embedder)
+    monkeypatch.setattr(api, "OpenAICompatChat", lambda: llm)
     with TestClient(app) as c:
         yield c
 
@@ -104,3 +109,26 @@ def test_delete_document(client):
     assert resp.status_code == 200
     assert client.get("/api/documents").json() == []
     assert client.get("/health").json()["chunks"] == 0
+
+
+@pytest.mark.parametrize("question", ["", "  ", "\t\n", "　"])
+def test_ask_rejects_blank_question(client, question):
+    response = client.post("/api/ask", json={"question": question})
+    assert response.status_code == 422
+def test_ask_returns_504_on_timeout(client):
+    with patch.object(
+        QAPipeline,
+        "ask",
+        side_effect=LLMTimeoutError("模型响应超时")
+    ):
+        response = client.post(
+            "/api/ask",
+            json={"question": "年假有多少天？"}
+        )
+
+    assert response.status_code == 504
+
+    detail = response.json()["detail"]
+
+    assert detail["message"] == "模型响应超时，请稍后重试"
+    assert UUID(detail["request_id"]).version == 4
