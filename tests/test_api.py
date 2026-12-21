@@ -15,7 +15,7 @@ from app.rag.embedder import FakeEmbedder
 from app.rag.llm import FakeChat
 from app.rag.qa import QAPipeline
 from app.rag.vector_store import VectorStore
-
+from app.database import save_request_log
 FAKE_ANSWER = "迟到超过 30 分钟按事假半天处理[1]。"
 
 
@@ -23,7 +23,7 @@ FAKE_ANSWER = "迟到超过 30 分钟按事假半天处理[1]。"
 def client(tmp_path, monkeypatch):
     """每个测试一个干净库 + 假模型 + 临时上传目录。"""
     monkeypatch.setattr(api, "UPLOAD_DIR", tmp_path / "uploads")
-
+    monkeypatch.setattr(api.settings, "log_db_path", tmp_path / "request_logs.db")
     store = VectorStore(persist_dir=tmp_path / "chroma")
     embedder = FakeEmbedder()
     llm = FakeChat(FAKE_ANSWER)
@@ -132,3 +132,131 @@ def test_ask_returns_504_on_timeout(client):
 
     assert detail["message"] == "模型响应超时，请稍后重试"
     assert UUID(detail["request_id"]).version == 4
+
+def test_admin_stats_empty(client):
+    response = client.get("/api/admin/stats")
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 0
+    assert data["success_count"] == 0
+    assert data["failed_count"] == 0
+    assert data["empty_count"] == 0
+    assert data["avg_elapsed_ms"] is None
+    assert data["avg_llm_ms"] is None
+    assert data["success_rate"] is None
+
+def test_admin_stats_with_records(client):
+    save_request_log(
+        request_id="test-001",
+        status="success",
+        elapsed_ms=1000,
+        llm_ms=800,
+    )
+
+    save_request_log(
+        request_id="test-002",
+        status="success",
+        elapsed_ms=2000,
+        llm_ms=1200,
+    )
+
+    save_request_log(
+        request_id="test-003",
+        status="failed",
+        elapsed_ms=15000,
+        error_type="LLMTimeoutError",
+    )
+
+    response = client.get("/api/admin/stats")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 3
+    assert data["success_count"] == 2
+    assert data["failed_count"] == 1
+    assert data["empty_count"] == 0
+    assert data["avg_elapsed_ms"] == 6000
+    assert data["avg_llm_ms"] == 1000
+    assert data["success_rate"] == 66.67
+
+@pytest.mark.parametrize(
+    "params, expected_code",
+    [
+        ({"status": "success"}, 200),
+        ({"status": "failed"}, 200),
+        ({"offset": 0}, 200),
+        ({"limit": 1}, 200),
+        ({"limit": 100}, 200),
+        ({"limit": 0}, 422),
+        ({"limit": 101}, 422),
+        ({"offset": -1}, 422),
+        ({"status": "unknown"}, 422),
+    ],
+)
+def test_admin_logs_params(client, params, expected_code):
+    response = client.get("/api/admin/logs", params=params)
+
+    assert response.status_code == expected_code
+
+@pytest.fixture()
+def logs_client(client):
+    statuses = [
+        "success",
+        "failed",
+        "success",
+        "failed",
+        "empty",
+        "failed",
+    ]
+
+    for i, status in enumerate(statuses, start=1):
+        save_request_log(
+            request_id=f"test-{i:03d}",
+            status=status,
+            elapsed_ms=1000,
+        )
+
+    return client
+
+
+def test_admin_logs_filter_failed(logs_client):
+    response = logs_client.get(
+        "/api/admin/logs",
+        params={"status": "failed"},
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data) == 3
+    assert all(row["status"] == "failed" for row in data)
+
+def test_admin_logs_filter_and_pagination(logs_client):
+    response = logs_client.get(
+        "/api/admin/logs",
+        params={
+            "status": "failed",
+            "limit": 2,
+            "offset": 1,
+        },
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data) == 2
+    assert data[0]["request_id"] == "test-004"
+    assert data[1]["request_id"] == "test-002"
+
+def test_admin_logs_offset_out_of_range(logs_client):
+    response = logs_client.get(
+        "/api/admin/logs",
+        params={"limit": 10, "offset": 990},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == []

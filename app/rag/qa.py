@@ -38,7 +38,9 @@ class Answer:
     answer: str
     citations: list[Citation] = field(default_factory=list)
     hits: list[dict] = field(default_factory=list)  # 原始检索结果，调试用
-
+    embed_ms: float | None = None
+    search_ms: float | None = None
+    llm_ms: float | None = None
 
 def parse_citations(text: str, hits: list[dict]) -> list[Citation]:
     """从答案里抓 [n]，映射回来源。
@@ -92,7 +94,12 @@ class QAPipeline:
         # 检索为空：不要硬让模型编，直接回固定话术
         if not hits:
             logger.warning("检索为空，返回无资料话术 | request_id={}", request_id)
-            return Answer(question=question, answer=NO_ANSWER_HINT)
+            return Answer(
+                question=question,
+                answer=NO_ANSWER_HINT,
+                embed_ms=t_embed,
+                search_ms=t_search,
+            )
 
         messages = build_messages(question, hits)
         llm_start = time.perf_counter()
@@ -116,4 +123,12 @@ class QAPipeline:
             t_llm,
             [c.index for c in citations],
         )
-        return Answer(question=question, answer=raw, citations=citations, hits=hits)
+        return Answer(
+            question=question,
+            answer=raw,
+            citations=citations,
+            hits=hits,
+            embed_ms=t_embed,
+            search_ms=t_search,
+            llm_ms=t_llm,
+        )

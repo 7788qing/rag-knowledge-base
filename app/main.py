@@ -18,14 +18,17 @@ from app.rag.exceptions import LLMTimeoutError
 import shutil
 import time
 import uuid
+import sqlite3
 from contextlib import asynccontextmanager
 from pathlib import Path
-
+from typing import Literal
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field
-
+from app.database import init_db, save_request_log, get_request_stats, get_request_logs
 from app.config import settings
+from app.database import init_db, save_request_log, get_request_stats
 from app.ingestion.parsers import ParseError
 from app.rag.embedder import Embedder, build_embedder
 from app.rag.llm import ChatClient, OpenAICompatChat
@@ -46,13 +49,19 @@ _state: dict = {}
 async def lifespan(app: FastAPI):
     """服务启动时建一次对象，关闭时释放。"""
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+    init_db()
+    logger.info("请求日志数据库初始化完成")
+
     _state["store"] = VectorStore()
     _state["embedder"] = build_embedder()
     _state["llm"] = OpenAICompatChat()
-    logger.info("服务启动 | 库内 {} 块 | 模型 {}", _state["store"].count(), settings.llm_model)
+
+    logger.info("服务启动 | 库内 {} 块 | 模型 {}",
+                _state["store"].count(), settings.llm_model)
+
     yield
     _state.clear()
-
 
 def get_store() -> VectorStore:
     return _state["store"]
@@ -124,7 +133,20 @@ def health(store: VectorStore = Depends(get_store)) -> dict:
         "embedding_model": settings.embedding_model,
     }
 
-
+@app.get("/api/admin/stats")
+def admin_stats() -> dict:
+    return get_request_stats()
+@app.get("/api/admin/logs")
+def admin_logs(
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+    status: Literal["success", "failed", "empty"] | None = None,
+) -> list[dict]:
+    return get_request_logs(
+        limit=limit,
+        offset=offset,
+        status=status,
+    )
 @app.post("/api/documents", response_model=UploadResponse)
 def upload_document(
     file: UploadFile = File(...),
@@ -162,7 +184,18 @@ def delete_document(doc_name: str, store: VectorStore = Depends(get_store)) -> d
     logger.info("删除文档 | {}", doc_name)
     return {"deleted": doc_name}
 
-
+def _safe_save_log(*, request_id, **fields):
+    try:
+        save_request_log(
+            request_id=request_id,
+            **fields
+        )
+    except (sqlite3.Error, OSError) as exc:
+        logger.error(
+            "请求日志写入失败 | request_id={} | error_type={}",
+            request_id,
+            type(exc).__name__,
+        )
 @app.post("/api/ask", response_model=AskResponse)
 def ask(req: AskRequest, pipeline: QAPipeline = Depends(get_pipeline)) -> AskResponse:
     request_id = str(uuid.uuid4())
@@ -174,6 +207,13 @@ def ask(req: AskRequest, pipeline: QAPipeline = Depends(get_pipeline)) -> AskRes
             request_id=request_id,
         )
     except LLMTimeoutError as exc:
+        _safe_save_log(
+            request_id=request_id,
+            status="failed",
+            elapsed_ms=int((time.perf_counter() - t0) * 1000),
+            error_type=type(exc).__name__,
+        )
+
         raise HTTPException(
             status_code=504,
             detail={
@@ -182,6 +222,15 @@ def ask(req: AskRequest, pipeline: QAPipeline = Depends(get_pipeline)) -> AskRes
             },
         ) from exc
     elapsed = int((time.perf_counter() - t0) * 1000)
+    _safe_save_log(
+        request_id=request_id,
+        status="success" if result.hits else "empty",
+        elapsed_ms=elapsed,
+        embed_ms=result.embed_ms,
+        search_ms=result.search_ms,
+        llm_ms=result.llm_ms,
+    )
+        
     logger.info("问答完成 | request_id={} | elapsed={}ms", request_id, elapsed)
     return AskResponse(
         request_id=request_id,

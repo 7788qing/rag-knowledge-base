@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     # ---- 路径 ----
     data_dir: Path = BASE_DIR / "data"
     chroma_dir: Path = BASE_DIR / "data" / "chroma"
+    log_db_path: Path = BASE_DIR / "data" / "request_logs.db"
 
     model_config = {
         "env_file": BASE_DIR / ".env",
