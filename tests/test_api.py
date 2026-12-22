@@ -4,6 +4,7 @@
 FastAPI 通过 Depends 拿工具，测试里把「拿工具的函数」换掉，
 接口代码一行不用改，就能跑在假环境里。
 """
+import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 from unittest.mock import patch
@@ -132,7 +133,19 @@ def test_ask_returns_504_on_timeout(client):
 
     assert detail["message"] == "模型响应超时，请稍后重试"
     assert UUID(detail["request_id"]).version == 4
+    log_response = client.get(
+        "/api/admin/logs",
+        params={"status": "failed"},
+    )
 
+    assert log_response.status_code == 200
+
+    logs = log_response.json()
+
+    assert len(logs) == 1
+    assert logs[0]["status"] == "failed"
+    assert logs[0]["error_type"] == "LLMTimeoutError"
+    assert logs[0]["request_id"] == detail["request_id"]
 def test_admin_stats_empty(client):
     response = client.get("/api/admin/stats")
 
@@ -260,3 +273,29 @@ def test_admin_logs_offset_out_of_range(logs_client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_ask_when_log_save_fails(client):
+    content = "# 员工手册\n\n迟到超过30分钟按事假半天处理。"
+
+    client.post(
+        "/api/documents",
+        files={"file": ("员工手册.md", content.encode("utf-8"), "text/markdown")},
+    )
+
+    with patch(
+        "app.main.save_request_log",
+        side_effect=sqlite3.OperationalError("模拟数据库写入失败"),
+    ) as mock_save:
+        response = client.post(
+            "/api/ask",
+            json={"question": "迟到怎么算？"},
+        )
+    mock_save.assert_called_once()
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert "事假" in data["answer"]
+    assert len(data["citations"]) == 1

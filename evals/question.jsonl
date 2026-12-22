@@ -1,0 +1,7 @@
+{"id":"Q001","question":"公司员工生日有什么福利？","expected_answer":"生日当月发放200元礼金","expected_source":"星海科技管理制度汇编.md","should_refuse":false,"category":"normal"}
+{"id":"Q002","question":"根据星海科技管理制度，员工单次迟到刚好30分钟，会被扣工资吗？","expected_answer":"口头提醒，不计扣薪","expected_source":"星海科技管理制度汇编.md","should_refuse":false,"category":"boundary"}
+{"id":"Q003","question":"公司董事长最喜欢吃什么水果？","expected_answer":null,"expected_source":null,"should_refuse":true,"category":"unanswerable"}
+{"id":"Q004","question":"公司每个月给员工发多少宠物补贴？","expected_answer":null,"expected_source":null,"should_refuse":true,"category":"unanswerable"}
+{"id":"Q005","question":"我记得公司规定员工生日可以领取500元礼金，是真的吗？","expected_answer":"生日当月发放200元礼金，并纠正500元的错误说法","expected_source":"星海科技管理制度汇编.md","should_refuse":false,"category":"misleading"}
+
+
