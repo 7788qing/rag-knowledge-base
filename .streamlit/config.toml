@@ -1,15 +1,14 @@
-# 暖米白 + 雾霾蓝 + 浅蜜桃：柔和低饱和的商务轻量化主题。
 # 组件级细节（毛玻璃、气泡、动效）在 app/ui/app.py 的样式层里。
 
 [theme]
 base = "light"
-primaryColor = "#94B8E8"
-backgroundColor = "#FAF7F4"
-secondaryBackgroundColor = "#F4EFE9"
-textColor = "#4A4442"
-linkColor = "#6E93C8"
-borderColor = "#E7DFD8"
-codeBackgroundColor = "#F4EFE9"
+primaryColor = "#203E98"
+backgroundColor = "#FCFBF9"
+secondaryBackgroundColor = "#F4F4F5"
+textColor = "#191D2C"
+linkColor = "#203E98"
+borderColor = "#E4E4E8"
+codeBackgroundColor = "#F4F4F5"
 baseRadius = "14px"
 buttonRadius = "14px"
 showWidgetBorder = true
@@ -22,10 +21,10 @@ paddingTop = "1rem"
 paddingBottom = "1rem"
 
 [theme.sidebar]
-backgroundColor = "#FAF7F4"
-secondaryBackgroundColor = "#F4EFE9"
-textColor = "#4A4442"
-borderColor = "#E7DFD8"
+backgroundColor = "#FCFBF9"
+secondaryBackgroundColor = "#F4F4F5"
+textColor = "#191D2C"
+borderColor = "#E4E4E8"
 
 [server]
 maxUploadSize = 50

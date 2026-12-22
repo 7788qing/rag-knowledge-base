@@ -1,0 +1,16 @@
+<script>
+if (!window.folioCopy) {
+  window.folioCopy = async event => {
+    const btn = event.target.closest('.copy-answer');
+    if (!btn) return;
+    const answer = btn.closest('[class*="st-key-reply-"]')?.querySelector('[data-testid="stMarkdownContainer"]');
+    try {
+      if (!answer) throw Error();
+      await navigator.clipboard.writeText(answer.innerText);
+      btn.textContent = '已复制';
+    } catch { btn.textContent = '请选中文字复制'; }
+    setTimeout(() => btn.textContent = '复制', 1600);
+  };
+  document.addEventListener('click', window.folioCopy);
+}
+</script>

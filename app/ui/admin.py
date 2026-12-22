@@ -1,13 +1,21 @@
 """本地运行：python -m streamlit run app/ui/admin.py --server.address 127.0.0.1 --server.port 8502"""
 import os
+import sys
+from pathlib import Path
 from datetime import datetime, timedelta, timezone
 
 import httpx
 import streamlit as st
 
+ROOT = str(Path(__file__).resolve().parents[2])
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from app.ui.design import hero, theme
+
 API = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 STATUS = {"success": "成功", "failed": "失败", "empty": "空检索"}
-COLORS = ["#298575", "#C35C43", "#A38241"]
+COLORS = ["#24459e", "#C35C43", "#A38241"]
 STAGES = {"embed_ms": "向量化", "search_ms": "向量检索", "llm_ms": "模型生成"}
 CST = timezone(timedelta(hours=8))
 
@@ -58,7 +66,7 @@ def overview(stats):
             st.vega_lite_chart({
                 "data": {"values": values},
                 "height": 160,
-                "mark": {"type": "bar", "color": "#547FBC", "cornerRadiusEnd": 5, "size": 23},
+                "mark": {"type": "bar", "color": "#24459e", "cornerRadiusEnd": 5, "size": 23},
                 "encoding": {
                     "y": {"field": "阶段", "type": "nominal", "title": None,
                           "scale": {"domain": list(STAGES.values())}},
@@ -115,13 +123,14 @@ def logs(stats):
     nxt.button("下一页", disabled=page >= pages, on_click=change_page, args=(1,), width="stretch")
 
 
-st.set_page_config(page_title="知识库 · 运行监控", page_icon=":material/monitoring:", layout="wide")
+st.set_page_config(page_title="Folio · 运行监控", page_icon=":material/monitoring:", layout="wide")
+theme()
 title, refresh = st.columns([5, 1], vertical_alignment="center")
-title.title("知识库运行监控")
+title.markdown("**Folio　 /　 管理后台**")
 refresh.button("刷新数据", icon=":material/refresh:", width="stretch")
 try:
     stats = fetch("stats")
-    st.caption(f"本地管理后台　/　最近更新 {datetime.now(CST):%Y-%m-%d %H:%M:%S}（北京时间）")
+    hero("运行监控", f"最近更新　{datetime.now(CST):%Y-%m-%d %H:%M:%S}（北京时间）", compact=True)
     overview(stats)
     logs(stats)
 except httpx.HTTPStatusError as exc:

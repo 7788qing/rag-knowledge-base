@@ -1,0 +1,80 @@
+/* Folio · 纸页 */
+:root {
+  --ink:#191d2c; --muted:#686b76; --accent:#203e98; --line:#e4e4e8;
+  --paper:#fcfbf9; --panel:#fff; --rail:#f4f4f5; --tint:#e7eaf5;
+  --shade:0 14px 44px #1c233808,0 3px 8px #1c233805;
+}
+.stApp {background:var(--paper);color:var(--ink)}
+.stApp header[data-testid="stHeader"] {background:transparent;height:2.75rem}
+[data-testid="stMainBlockContainer"] {max-width:1210px;padding:clamp(3.3rem,7vh,6rem) 6% 3rem}
+[data-testid="stSidebar"] {background:var(--rail);border-right:1px solid var(--line);color:var(--ink)}
+[data-testid="stSidebarUserContent"] {padding:0 .25rem 1rem}
+[data-testid="stSidebar"] [data-testid="stButton"] button {padding:.7rem 1rem;min-height:44px;border-radius:10px}
+[data-testid="stSidebar"] [data-testid="stButton"] button > div {width:100%;justify-content:flex-start}
+[data-testid="stSidebar"] [data-testid="stButton"] button p {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:13em}
+[data-testid="stSidebar"] button[kind=secondary] {background:var(--tint);border-color:transparent;color:var(--accent)}
+.stApp button[kind=primary] {background:var(--ink);color:var(--panel);border-color:transparent}
+.stApp button[kind=primary]:hover {background:var(--accent)}
+.st-key-new_chat {margin-bottom:1.1rem}
+[data-testid=stSidebar] .st-key-new_chat button > div {justify-content:center}
+.brand,.author,.online,.suggest,.kicker {display:flex;align-items:center;gap:12px}
+.brand {margin:0 0 2rem;white-space:nowrap;font-size:23px;letter-spacing:.09em}
+.brand b {font:600 33px/1.2 Georgia, "Times New Roman", serif;letter-spacing:-.045em}
+.brand i,.author i {display:block;width:30px;height:28px;background:var(--accent);clip-path:polygon(0 33%,26% 20%,26% 90%,0 100%,0 33%,36% 17%,62% 7%,62% 77%,36% 88%,36% 17%,72% 8%,100% 0,100% 65%,72% 75%,72% 8%)}
+.online,.suggest,.stApp [data-testid="stCaptionContainer"] p {font-size:13px;color:var(--muted)}
+.online:before {content:"";width:6px;height:6px;background:#359476;border-radius:50%;box-shadow:0 0 0 4px #32b39012}
+.vista {position:relative;isolation:isolate;min-height:clamp(280px,25vw,382px);display:flex;flex-direction:column;justify-content:center;color:var(--ink)}
+.vista:before {content:"";position:absolute;right:0;width:51%;aspect-ratio:1.75;max-height:318px;z-index:-1;background:var(--art) center/cover no-repeat;border-radius:4px}
+.kicker {font-size:12px;font-weight:600;letter-spacing:.17em;color:var(--accent)}
+.kicker:before {content:"";height:1px;width:32px;background:currentColor}
+.stApp .vista h1 {margin:0!important;font:500 clamp(34px,3.55vw,56px)/1.35 "Songti SC",STSong,SimSun,serif;letter-spacing:.005em;color:inherit;padding:24px 0 14px}
+.stApp .vista p {font-size:14px;letter-spacing:.04em;color:var(--muted);margin:0!important}
+.vista.compact {min-height:180px}
+.vista.compact:before {height:88%;width:285px;right:0}
+.stApp .compact h1 {font-size:36px;padding:10px 0}
+.st-key-compose {padding:9px 10px;border:1px solid var(--line);border-radius:22px;background:var(--panel);margin:6px 0 20px;box-shadow:var(--shade)}
+.st-key-compose:focus-within {border-color:var(--accent)}
+.st-key-compose [data-testid="stChatInput"] {border:none;box-shadow:none;background:var(--panel);padding:10px}
+.stApp [data-testid=stChatInput] > div {background:var(--panel)!important}
+.st-key-compose [data-testid=stChatInput] > div {border:0!important}
+.st-key-compose textarea {font-size:16px}
+.st-key-compose button {background:var(--accent);border-radius:50%;color:var(--panel);width:44px;height:44px}
+.suggest {font-weight:500;letter-spacing:.1em;margin:10px 0}
+.suggest:after {content:"";height:1px;flex:1;background:var(--line)}
+.st-key-examples button[kind] {position:relative;text-align:left;min-height:115px;padding:16px;background:transparent;border:1px solid transparent;border-radius:13px;transition:background .25s,border-color .25s}
+.st-key-examples button[kind] > div {width:100%}
+.st-key-examples button[kind] > div > span {display:flex;width:100%;align-items:flex-start;gap:10px;justify-content:flex-start;flex-direction:column}
+.st-key-examples button[kind] > div > span > span:first-child {width:24px;height:24px;margin:0;display:grid;place-items:center}
+.st-key-examples button[kind] [data-testid=stIconMaterial] {font-size:22px;color:var(--accent)}
+.st-key-examples button[kind]:after {content:"↗";position:absolute;right:18px;top:13px;color:var(--muted);font-size:18px}
+.st-key-examples button[kind]:hover {background:var(--panel);border-color:var(--line)}
+.st-key-examples button p {font-size:14px;line-height:1.95;color:var(--muted)}
+.st-key-examples button strong {font-weight:600;color:var(--ink);font-size:16px}
+.st-key-examples [data-testid=stColumn]+[data-testid=stColumn] {border-left:1px solid var(--line);padding-left:2%}
+.question {margin:22px 0 6px auto;max-width:85%;width:fit-content;padding:14px 20px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--tint);color:var(--accent);border-radius:18px 18px 4px 18px}
+[class*="st-key-reply-"],.stApp [data-testid="stMetric"] {background:var(--panel);border-color:var(--line)}
+[class*="st-key-reply-"] {border-radius:4px 18px 18px;padding:24px;border:1px solid var(--line);box-shadow:var(--shade)}
+.author {font-weight:650;letter-spacing:.1em}
+.author i {width:22px;height:20px}
+.copy-answer {font:inherit;color:var(--muted);background:transparent;border:0;cursor:pointer}
+.copy-answer:hover {color:var(--accent)}
+.stApp [data-testid="stMetric"] {border-radius:14px;box-shadow:var(--shade)}
+.stApp [data-testid="stMetricValue"] {font:600 clamp(20px,2.1vw,32px)/1.5 "Segoe UI",sans-serif;color:var(--accent)}
+@media(max-width:950px){
+ .stApp .vista h1 {font-size:3.6vw}
+ .stApp .vista p {font-size:12px}
+ .vista.compact:before {width:36%;height:auto;aspect-ratio:1.6}
+}
+@media(max-width:760px){
+ [data-testid="stMainBlockContainer"]{padding:3.4rem 22px 2rem}
+ .vista,.vista.compact {justify-content:flex-end;align-items:center;min-height:286px;padding-bottom:8px}
+ .vista:before,.vista.compact:before {height:180px;aspect-ratio:auto;width:100%;max-width:360px;top:0;right:auto;left:50%;transform:translateX(-50%)}
+ .kicker {display:none}
+ .stApp .vista h1 {font-size:32px;padding:10px 0 6px}
+ .st-key-examples button[kind] {min-height:70px;padding:5px}
+ .st-key-examples button[kind] > div > span {flex-direction:row;align-items:center;gap:18px}
+ .st-key-examples [data-testid=stColumn]+[data-testid=stColumn] {border:0;padding:0}
+ .st-key-examples button p {font-size:13px}
+ .st-key-compose {margin:0;padding:3px}
+ .suggest {margin:4px 0}
+}

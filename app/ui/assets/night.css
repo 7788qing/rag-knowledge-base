@@ -1,0 +1,17 @@
+:root,.stApp {
+  --ink:#f3f3fb; --muted:#b7b9c9; --paper:#10111a; --panel:#1b1c27;
+  --rail:#151621; --line:#303340; --accent:#abc0ff; --tint:#292f4b;
+  --text-color:var(--ink); --background-color:var(--paper);
+  --secondary-background-color:var(--panel);
+}
+.stApp .vista {color:#f3fafb}
+.vista:before {filter:brightness(.79) saturate(.8)}
+.stApp .vista p,.kicker {color:#e3f9f7}
+.stApp :is(button:not([kind=primary]),label,textarea,h1,h2,h3,[data-testid="stText"]) {color:var(--ink)}
+.stApp :is([data-testid=stBottom] > div,[data-testid=stChatInput], [data-testid=stFileUploaderDropzone],button[kind=secondary],textarea) {background-color:var(--panel)}
+.stApp textarea::placeholder {color:var(--muted)}
+
+.stApp [data-testid=stSidebar] {color:var(--ink)}
+.stApp [data-testid=stChatInput] {background:var(--panel)!important}
+.stApp [data-testid=stChatInput] button {color:var(--panel)}
+.stApp hr {border-color:var(--line)}
